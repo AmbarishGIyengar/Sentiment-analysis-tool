@@ -1,109 +1,64 @@
 # Stock Sentiment Analysis Tool
 
-This tool performs sentiment analysis on stocks by gathering data from multiple sources and correlating it with real-time stock prices.
+Scores recent news headlines about a stock with FinBERT, a BERT model trained on financial text, and shows the result next to the stock's price.
 
-## Features
-
-- Fetches real-time stock price data using Yahoo Finance
-- Gathers sentiment data from:
-  - Financial news articles
-  - Twitter/X posts
-  - Reddit discussions
-- Analyzes sentiment using FinBERT (financial domain-specific BERT model)
-- Visualizes correlation between sentiment and stock price movements
-- Interactive web interface for real-time analysis
+- **Prices** come from Yahoo Finance.
+- **Headlines** come from NewsAPI.
+- **Scores** come from the pretrained [ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert) model.
+- **Interface:** a Streamlit app, plus a kiosk version for wall displays.
 
 ## Setup
 
-1. Install the required dependencies:
-
 ```bash
 pip install -r requirements.txt
+export NEWS_API_KEY=your-key   # free from https://newsapi.org
 ```
 
-2. Download NLTK resources (first time only):
+On Windows PowerShell, use `$env:NEWS_API_KEY="your-key"`. Don't put the key in the code. To check it, run `python check_newsapi.py`.
 
-```python
-import nltk
-nltk.download('vader_lexicon')
-nltk.download('punkt')
-```
-
-## Usage
-
-### Interactive Web App
-
-Run the Streamlit app for an interactive experience:
+## Run it
 
 ```bash
 streamlit run app.py
 ```
 
-This will launch a web interface where you can:
-- Enter any stock ticker symbol
-- Select time periods and intervals for analysis
-- View real-time stock price charts
-- See sentiment analysis from multiple sources
-- Explore news headlines with sentiment scores
-- Visualize sentiment distribution across social media
+No key? Tick "Use made-up sample headlines". The app marks them clearly as made up, and FinBERT still scores them.
 
-### Programmatic Usage
+For the kiosk version:
 
-For programmatic use:
+```bash
+KIOSK_TICKER=AAPL KIOSK_NEWS_QUERY="Apple stock" streamlit run kiosk.py
+```
+
+Both download the FinBERT model on first use.
+
+## Use it from Python
 
 ```python
 from stock_sentiment_analysis import StockSentimentAnalyzer
 
-# Initialize analyzer with a stock ticker
 analyzer = StockSentimentAnalyzer("AAPL")
-
-# Fetch stock data
-stock_data = analyzer.fetch_stock_data(period="1d", interval="5m")
-
-# Fetch sentiment data (replace with your API keys for production use)
-news_sentiment = analyzer.fetch_news_sentiment(api_key="YOUR_NEWS_API_KEY")
-twitter_sentiment = analyzer.fetch_twitter_sentiment(api_key="YOUR_TWITTER_API_KEY", api_secret="YOUR_TWITTER_API_SECRET")
-reddit_sentiment = analyzer.fetch_reddit_sentiment(client_id="YOUR_REDDIT_CLIENT_ID", client_secret="YOUR_REDDIT_CLIENT_SECRET")
-
-# Analyze combined sentiment
-combined_sentiment = analyzer.analyze_combined_sentiment(
-    news=news_sentiment,
-    twitter=twitter_sentiment,
-    reddit=reddit_sentiment
-)
-
-# Print results
-print(f"Overall Sentiment: {combined_sentiment['sentiment_label']} ({combined_sentiment['overall_sentiment']:.2f})")
-
-# Visualize
-analyzer.visualize_sentiment_vs_price(stock_data, None)
+prices = analyzer.fetch_stock_data(period="5d", interval="15m")
+news = analyzer.fetch_news_sentiment(query="Apple stock")
+print(analyzer.summarize(news))
 ```
 
-## API Keys
+## How the score works
 
-To use the full functionality of this tool, you'll need API keys for:
+1. FinBERT gives each headline and its description three probabilities: positive, negative and neutral.
+2. The article's score is positive minus negative, from -1 to 1.
+3. The overall score is the average across articles. Above 0.2 is Positive, below -0.2 is Negative, and anything between is Neutral.
 
-1. **News API**: [NewsAPI](https://newsapi.org/) (Free tier available)
-2. **Twitter API**: [Twitter Developer Platform](https://developer.twitter.com/en/docs/twitter-api) 
-3. **Reddit API**: [Reddit API](https://www.reddit.com/dev/api/)
+## Limits
 
-Note: The application will use sample data when API keys are not provided.
+- It covers news only. Twitter/X and Reddit are not connected.
+- It shows sentiment next to price. It does not measure correlation or predict prices, and it is not investment advice.
+- NewsAPI's free plan limits the number of requests and delays articles.
 
-## Screenshots
+## Tests
 
-The interactive app includes:
-- Real-time stock price charts
-- Overall sentiment analysis
-- News sentiment with headlines
-- Social media sentiment distribution
-- Sample tweets and Reddit posts
+```bash
+pytest
+```
 
-## Extending the Tool
-
-You can extend this tool by:
-
-1. Adding more data sources (e.g., StockTwits, financial forums)
-2. Implementing more sophisticated sentiment analysis algorithms
-3. Setting up alerts for significant sentiment shifts
-4. Adding user authentication for saving preferences
-5. Implementing historical sentiment tracking and correlation analysis
+The tests use a stand-in model and need no key or network.
